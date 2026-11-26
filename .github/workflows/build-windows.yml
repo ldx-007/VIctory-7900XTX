@@ -1,0 +1,37 @@
+name: Build VIctory-7900XTX for Windows
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+
+      # The fork's own measurements are all of the diagnostics build
+      # (scripts/play.ps1 defaults to target\diag), and VICTORY_D3D12_DRED=light,
+      # the frame recorder and `victory replay` only compile into it.
+      - run: cargo build --locked --profile diag -p victory --features diagnostics
+      - shell: pwsh
+        run: Copy-Item target/diag/victory.exe target/diag/victory-diag.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 7900xtx-windows-x64-diag
+          path: target/diag/victory-diag.exe
+          if-no-files-found: error
+
+      # A plain release build as well: faster, and it keeps the frame recorder,
+      # DRED and the debug layer out. A failure below costs only this artifact.
+      - continue-on-error: true
+        run: cargo build --locked --release -p victory
+      - continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: 7900xtx-windows-x64
+          path: target/release/victory.exe
+          if-no-files-found: error
